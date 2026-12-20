@@ -427,6 +427,79 @@ class JackeryAPI:
         """Get detailed information for a specified device."""
         return self._get_request("/v1/device/property", params={"deviceId": device_id})
 
+    def get_device_stat_today(self, device_sn: str) -> dict:
+        """Get today's energy totals (Wh: ds, dh, dg, de) for a device."""
+        return self._get_request(
+            "/v1/device/stat/today", params={"deviceSn": device_sn}
+        )
+
+    def get_device_stat_carbon(self, device_sn: str) -> dict:
+        """Get carbon reduction statistics (scs, co2, tree, coal) for a device."""
+        return self._get_request(
+            "/v1/device/stat/carbon", params={"deviceSn": device_sn}
+        )
+
+    def get_device_stat(
+        self,
+        device_sn: str,
+        key: str,
+        begin_date: str,
+        end_date: str,
+        date_type: str = "day",
+    ) -> dict:
+        """Get energy time-series stats (keys: scs, gns, ls1..ls12, ls<N>)."""
+        return self._get_request(
+            "/v1/device/stat",
+            params={
+                "beginDate": begin_date,
+                "dateType": date_type,
+                "deviceSn": device_sn,
+                "endDate": end_date,
+                "key": key,
+            },
+        )
+
+    def get_device_stat_symmetry(
+        self,
+        device_sn: str,
+        begin_date: str,
+        end_date: str,
+        date_type: str = "day",
+        positive: str = "bcs",
+        negative: str = "bds",
+    ) -> dict:
+        """Get battery charge/discharge symmetry statistics."""
+        return self._get_request(
+            "/v1/device/stat/symmetry",
+            params={
+                "beginDate": begin_date,
+                "dateType": date_type,
+                "deviceSn": device_sn,
+                "endDate": end_date,
+                "negative": negative,
+                "positive": positive,
+            },
+        )
+
+    def get_device_stat_cutoff(
+        self, device_sn: str, begin_date: str, end_date: str
+    ) -> dict:
+        """Get grid outage/cutoff count and totalInterval (ms) for a date range."""
+        return self._get_request(
+            "/v1/device/stat/cutoff",
+            params={
+                "beginDate": begin_date,
+                "deviceSn": device_sn,
+                "endDate": end_date,
+            },
+        )
+
+    def get_battery_pack_list(self, device_sn: str) -> dict:
+        """Get expansion battery pack(s) attached to a device."""
+        return self._get_request(
+            "/v1/device/battery/pack/list", params={"deviceSn": device_sn}
+        )
+
     async def _async_get_control_client(self):
         """Get an authenticated Socketry client for device control."""
         async with self._control_client_lock:

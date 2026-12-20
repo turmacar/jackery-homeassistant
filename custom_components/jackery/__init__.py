@@ -254,6 +254,72 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                                 "Circuit query failed for %s, keeping cached data",
                                 dev_sn,
                             )
+
+                    # Fetch daily energy, carbon, and cutoff stats from REST
+                    if dev_sn:
+                        try:
+                            today_resp = await hass.async_add_executor_job(
+                                api_client.get_device_stat_today, dev_sn
+                            )
+                            today_data = today_resp.get("data") or {}
+                            for field in ("ds", "dh", "dg", "de"):
+                                if field in today_data:
+                                    properties[f"today_{field}"] = today_data[field]
+                        except Exception as stat_err:
+                            _LOGGER.debug(
+                                "Today stat query failed for %s: %s", dev_sn, stat_err
+                            )
+                        try:
+                            carbon_resp = await hass.async_add_executor_job(
+                                api_client.get_device_stat_carbon, dev_sn
+                            )
+                            carbon_data = carbon_resp.get("data") or {}
+                            for field in ("scs", "co2", "tree", "coal"):
+                                if field in carbon_data:
+                                    properties[f"carbon_{field}"] = carbon_data[field]
+                        except Exception as stat_err:
+                            _LOGGER.debug(
+                                "Carbon stat query failed for %s: %s", dev_sn, stat_err
+                            )
+                        try:
+                            today_str = dt_util.now().strftime("%Y-%m-%d")
+                            cutoff_resp = await hass.async_add_executor_job(
+                                api_client.get_device_stat_cutoff,
+                                dev_sn,
+                                today_str,
+                                today_str,
+                            )
+                            cutoff_data = cutoff_resp.get("data") or {}
+                            if "cnt" in cutoff_data:
+                                properties["cutoff_cnt"] = cutoff_data["cnt"]
+                            if cutoff_data.get("totalInterval") is not None:
+                                properties["cutoff_total_s"] = round(
+                                    cutoff_data["totalInterval"] / 1000.0, 1
+                                )
+                            elif cutoff_data.get("cnt") == 0:
+                                properties["cutoff_total_s"] = 0.0
+                        except Exception as stat_err:
+                            _LOGGER.debug(
+                                "Cutoff stat query failed for %s: %s", dev_sn, stat_err
+                            )
+                        try:
+                            today_str = dt_util.now().strftime("%Y-%m-%d")
+                            sym_resp = await hass.async_add_executor_job(
+                                api_client.get_device_stat_symmetry,
+                                dev_sn,
+                                today_str,
+                                today_str,
+                                "day",
+                            )
+                            sym_data = sym_resp.get("data") or {}
+                            if sym_data.get("totalP") is not None:
+                                properties["today_bcs"] = float(sym_data["totalP"])
+                        except Exception as stat_err:
+                            _LOGGER.debug(
+                                "Symmetry stat query failed for %s: %s",
+                                dev_sn,
+                                stat_err,
+                            )
                 # Always inject cached plans/circuits so entities keep their data
                 properties["_plans"] = _plan_cache["plans"]
                 properties["_circuits"] = _circuit_cache["circuits"]
