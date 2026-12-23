@@ -368,6 +368,59 @@ class AsyncSetupEntryTests(unittest.IsolatedAsyncioTestCase):
 
         hass.config_entries.async_forward_entry_setups.assert_not_awaited()
 
+    async def test_unreachable_device_does_not_block_the_others(self) -> None:
+        """Set up what answers, then reload once the other device is back."""
+        reloads: list[str] = []
+        listeners: list = []
+        hass = self._make_hass()
+        hass.config_entries.async_schedule_reload = reloads.append
+        entry = self._make_entry()
+        entry.async_on_unload = lambda _remove: None
+        api.JackeryAPI.device_list_result = {
+            "data": [
+                {"devId": "device-1", "devName": "Offline"},
+                {"devId": "device-2", "devName": "Online"},
+            ]
+        }
+        api.JackeryAPI.device_detail_results = {
+            "device-2": {"data": {"properties": {"rb": 42}}}
+        }
+
+        async def first_refresh(coordinator) -> None:
+            if coordinator.name.endswith("Offline"):
+                raise integration.ConfigEntryNotReady("offline")
+            coordinator.data = await coordinator.update_method()
+
+        with unittest.mock.patch.multiple(
+            integration.DataUpdateCoordinator,
+            async_config_entry_first_refresh=first_refresh,
+            async_add_listener=lambda _self, listener: listeners.append(listener),
+            last_update_success=False,
+            create=True,
+        ):
+            self.assertTrue(await integration.async_setup_entry(hass, entry))
+            coordinators = hass.data["jackery"][entry.entry_id]["coordinators"]
+            self.assertEqual(list(coordinators), ["device-2"])
+
+            listeners[0]()
+            self.assertEqual(reloads, [])
+            integration.DataUpdateCoordinator.last_update_success = True
+            listeners[0]()
+            self.assertEqual(reloads, [entry.entry_id])
+
+    async def test_setup_is_retried_when_no_device_answers(self) -> None:
+        hass = self._make_hass()
+        api.JackeryAPI.device_list_result = {
+            "data": [{"devId": "device-1", "devName": "Offline"}]
+        }
+        with unittest.mock.patch.object(
+            integration.DataUpdateCoordinator,
+            "async_config_entry_first_refresh",
+            AsyncMock(side_effect=integration.ConfigEntryNotReady("offline")),
+        ):
+            with self.assertRaises(integration.ConfigEntryNotReady):
+                await integration.async_setup_entry(hass, self._make_entry())
+
     async def test_setup_entry_succeeds_without_devices(self) -> None:
         """An empty account should stay loaded instead of failing setup outright."""
         hass = self._make_hass()
