@@ -27,7 +27,8 @@ from .protocol import (
     control_spec,
     has_charging_plan_data_support,
     parse_charging_plan,
-    supported_keys,
+    preset_controls,
+    supported_controls,
 )
 
 # Transfer Switch commands for select-like properties (key -> (action_id, cmd))
@@ -77,7 +78,7 @@ async def async_setup_entry(
         if coordinator is None or not device_sn:
             continue
 
-        for key in supported_keys(coordinator.data, SELECT_KEYS):
+        for key in supported_controls(coordinator.data, SELECT_KEYS, device):
             entities.append(
                 JackerySelectEntity(
                     api=api,
@@ -85,6 +86,10 @@ async def async_setup_entry(
                     description=SELECT_DESCRIPTIONS[key],
                     device_info=device,
                 )
+            )
+        for key, options in preset_controls(coordinator.data, device).items():
+            entities.append(
+                JackeryPresetSelectEntity(api, coordinator, key, options, device)
             )
         if has_charging_plan_data_support(coordinator.data, device):
             entities.append(
@@ -228,6 +233,61 @@ class JackerySelectEntity(CloudOnlineAvailabilityMixin, CoordinatorEntity, Selec
         updated_data = dict(self.coordinator.data or {})
         updated_data[self.entity_description.key] = self._options.index(option)
         self.coordinator.async_set_updated_data(updated_data)
+        await self.coordinator.async_request_refresh()
+
+
+class JackeryPresetSelectEntity(CloudOnlineAvailabilityMixin, CoordinatorEntity, SelectEntity):
+    """A setting that only accepts the choices shown in the Jackery app."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(
+        self,
+        api: JackeryAPI,
+        coordinator: DataUpdateCoordinator,
+        key: str,
+        options: dict[str, int],
+        device_info: dict,
+    ) -> None:
+        super().__init__(coordinator)
+        spec = control_spec(key)
+        self._api = api
+        self._key = key
+        self._slug = spec.slug
+        self._values = options
+        self._device_id = device_info["devId"]
+        self._device_sn = device_info["devSn"]
+        self._attr_unique_id = f"{self._device_id}_{key}"
+        self._attr_name = spec.name
+        self._attr_icon = spec.icon
+        self._attr_options = list(options)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, self._device_id)},
+            name=device_info.get("devName", f"Jackery Device {self._device_id}"),
+            manufacturer="Jackery",
+            model=device_info.get("productType"),
+        )
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the option matching the reported value."""
+        value = self.coordinator.data.get(self._key)
+        return next((name for name, raw in self._values.items() if raw == value), None)
+
+    async def async_select_option(self, option: str) -> None:
+        """Send the value behind the chosen option."""
+        try:
+            await self._api.async_set_device_property(
+                self._device_id, self._device_sn, self._slug, self._values[option]
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:
+            raise HomeAssistantError(f"Failed to set {self._attr_name}: {err}") from err
+
+        self.coordinator.async_set_updated_data(
+            {**(self.coordinator.data or {}), self._key: self._values[option]}
+        )
         await self.coordinator.async_request_refresh()
 
 

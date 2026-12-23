@@ -271,6 +271,41 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(protocol.is_transfer_switch_device({"modelCode": 2001}, {}))
 
 
+class FridgeGuardTests(unittest.TestCase):
+    """FridgeGuard (modelCode 26) shares some keys with the Transfer Switch."""
+
+    PROPERTIES = {"oac": 1, "odc": 0, "sfc": 0, "pss": 1, "ups": 1, "en": 4, "rb": 100}
+    CANDIDATES = ("oac", "pss", "ups", "en")
+
+    def test_is_not_a_transfer_switch(self) -> None:
+        self.assertFalse(
+            protocol.is_transfer_switch_device({"modelCode": 26}, self.PROPERTIES)
+        )
+
+    def test_transfer_switch_controls_are_not_offered(self) -> None:
+        self.assertEqual(
+            protocol.supported_controls(
+                self.PROPERTIES, self.CANDIDATES, {"modelCode": 26}
+            ),
+            ("oac",),
+        )
+
+    def test_other_models_keep_their_controls(self) -> None:
+        for device in ({"modelCode": 2001}, {"modelCode": 13}, {}, None):
+            self.assertEqual(
+                protocol.supported_controls(self.PROPERTIES, self.CANDIDATES, device),
+                self.CANDIDATES,
+            )
+
+    def test_power_source_labels(self) -> None:
+        device = {"modelCode": 26}
+        self.assertEqual(protocol.power_source_label(device, 1), "Grid Power")
+        self.assertEqual(protocol.power_source_label(device, 2), "Battery Power")
+        self.assertIsNone(protocol.power_source_label(device, 9))
+        self.assertIsNone(protocol.power_source_label(device, None))
+        self.assertIsNone(protocol.power_source_label({"modelCode": 2001}, 1))
+
+
 class TimezoneCommandTests(unittest.TestCase):
     """Validate the timezone command bodies verified against live devices."""
 

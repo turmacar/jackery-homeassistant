@@ -125,7 +125,7 @@ Properties marked **MQTT only** are not included in the HTTP snapshot and requir
 | `acps` | int | AC power status | HTTP | AC Power Status sensor |
 | `acpss` | int | AC pass-through status (0=inactive) | HTTP | AC Pass-through binary sensor |
 | `acpsp` | int | Solar panel power (/10 = W) | HTTP | Solar Panel Input Power sensor |
-| `ast` | int | Auto shutdown timer (minutes) | HTTP | Auto Shutdown number |
+| `ast` | int | Auto shutdown timer (minutes). FridgeGuard: 0=never | HTTP | Auto Shutdown number (FridgeGuard: select) |
 | `bc` | int | Battery cutoff (%) | HTTP | Battery Cutoff sensor |
 | `box` | int | Connected to Transfer Switch (0/1) | HTTP | Transfer Switch Connected binary sensor |
 | `bpc` | int | Undetermined battery-pack-related value | HTTP | Not mapped (meaning/range unresolved) |
@@ -168,10 +168,10 @@ Properties marked **MQTT only** are not included in the HTTP snapshot and requir
 | `pc` | int | Parallel connection (0=none, 1=charge, 2=discharge) | HTTP | Parallel Connection sensor |
 | `pm` | int | Energy saving mode | HTTP | Energy Saving number |
 | `pmb` | int | Outlets active (0/1) | HTTP | Outlets Active binary sensor |
-| `pss` | int | Power system state | HTTP | Not mapped (TS-side sensor) |
+| `pss` | int | Power system state. FridgeGuard: 1=grid, 2=battery | HTTP | Power System State sensor |
 | `rb` | int | Remaining battery (%) | HTTP | Remaining Battery sensor |
 | `sfc` | int | Super fast charge (0/1) | HTTP | Super Fast Charge switch |
-| `sltb` | int | Screen timeout | HTTP | Screen Timeout number |
+| `sltb` | int | Screen timeout. FridgeGuard: 1=off, 2=2 minutes, 3=2 hours | HTTP | Screen Timeout number (FridgeGuard: select) |
 | `ss` | int | Solar status (0=normal, 1=high V, 2=low V, 3=both) | HTTP | Solar Type sensor |
 | `ta` | int | Temperature alarm (0/1) | HTTP | Temperature Alarm binary sensor |
 | `tmt` | int | Auto shutdown timer value | HTTP | Not mapped (use `ast`) |
