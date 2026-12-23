@@ -128,6 +128,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     coordinators = {}
     for device in devices:
+        # Some accounts only return the model as devModel.
+        if not device.get("productType") and device.get("devModel"):
+            device["productType"] = device["devModel"]
         device_id = device["devId"]
         device_name = device.get("devName", f"Jackery Device {device_id}")
         device_sn = device.get("devSn", "")

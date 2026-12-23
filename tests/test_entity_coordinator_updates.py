@@ -349,6 +349,18 @@ def tearDownModule() -> None:
     restore_stubbed_modules(stubbed_modules)
 
 
+class NoEstimateTests(unittest.TestCase):
+    """999 means the device has no time estimate."""
+
+    def test_999_is_unknown(self) -> None:
+        for key in ("it", "ot", "ac1_it", "ac1_ot", "ac2_it", "ac2_ot"):
+            description = next(d for d in sensor.SENSOR_DESCRIPTIONS if d.key == key)
+            with self.subTest(key=key):
+                self.assertIsNone(description.value(999))
+                self.assertEqual(description.value(86), 8.6)
+                self.assertEqual(description.value(0), 0)
+
+
 class TrackingCoordinator:
     """Minimal coordinator test double."""
 
