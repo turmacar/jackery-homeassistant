@@ -258,9 +258,14 @@ class JackeryFollowTimezoneSwitch(
         self._follow_state[self._device_id] = self._attr_is_on
         self.async_on_remove(
             self.hass.bus.async_listen(
-                EVENT_CORE_CONFIG_UPDATE, lambda _event: self._sync_if_needed()
+                EVENT_CORE_CONFIG_UPDATE, self._async_core_config_updated
             )
         )
+        self._sync_if_needed()
+
+    async def _async_core_config_updated(self, _event) -> None:
+        # A plain function here would run in a worker thread, where creating the
+        # sync task isn't allowed.
         self._sync_if_needed()
 
     def _handle_coordinator_update(self) -> None:

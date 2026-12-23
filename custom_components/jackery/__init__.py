@@ -208,7 +208,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         MAX_HTTP_FAILURES,
                         err,
                     )
-                    properties = dict(_props_cache["properties"])
+                    # Prefer coordinator data: it includes MQTT pushes received
+                    # since the last successful poll.
+                    current = coordinators.get(dev_id)
+                    properties = dict(
+                        (current.data if current else None)
+                        or _props_cache["properties"]
+                    )
                     stale = True
                 else:
                     raise UpdateFailed(f"Error communicating with API: {err}") from err
