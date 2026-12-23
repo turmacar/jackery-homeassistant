@@ -203,6 +203,14 @@ def _grid_status_value(value: object) -> str:
 
     return GRID_STATUS_LABELS.get(status, str(value))
 
+def _hours_value(value: object) -> float | None:
+    """Convert tenths of an hour, treating 999 as "no estimate"."""
+    try:
+        tenths = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if tenths >= 999 else tenths / 10.0
+
 def _connected_value(value: object) -> str:
     """Return Yes/No for connection status."""
     try:
@@ -336,7 +344,7 @@ SENSOR_DESCRIPTIONS: tuple[JackerySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=None,
-        value=lambda value: value / 10.0,
+        value=_hours_value,
     ),
     JackerySensorEntityDescription(
         key="ot",
@@ -345,7 +353,7 @@ SENSOR_DESCRIPTIONS: tuple[JackerySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=None,
-        value=lambda value: value / 10.0,
+        value=_hours_value,
     ),
     JackerySensorEntityDescription(
         key="acov",
@@ -552,7 +560,7 @@ SENSOR_DESCRIPTIONS: tuple[JackerySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value=lambda value: value / 10.0,
+        value=_hours_value,
     ),
     JackerySensorEntityDescription(
         key="ac1_it",
@@ -561,7 +569,7 @@ SENSOR_DESCRIPTIONS: tuple[JackerySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value=lambda value: value / 10.0,
+        value=_hours_value,
     ),
     JackerySensorEntityDescription(
         key="ac1_bs",
@@ -617,7 +625,7 @@ SENSOR_DESCRIPTIONS: tuple[JackerySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value=lambda value: value / 10.0,
+        value=_hours_value,
     ),
     JackerySensorEntityDescription(
         key="ac2_it",
@@ -626,7 +634,7 @@ SENSOR_DESCRIPTIONS: tuple[JackerySensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value=lambda value: value / 10.0,
+        value=_hours_value,
     ),
     JackerySensorEntityDescription(
         key="ac2_bs",
