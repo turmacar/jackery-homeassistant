@@ -923,6 +923,39 @@ class CoordinatorUpdateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(coordinator.updated_data_calls, [])
         self.assertEqual(coordinator.refresh_requests, 0)
 
+    def _estimated_runtime(self, hours, *, battery=100):
+        """Simulate a fridge drawing 107 W for 45 of every 100 minutes."""
+        runtime = sys.modules[f"{TEST_PACKAGE}.runtime"]
+        coordinator = TrackingCoordinator({"op": 107, "rb": battery})
+        coordinator.last_update_success = True
+        entity = runtime.JackeryEstimatedRuntimeSensor(
+            coordinator, {"devId": "device-1", "modelCode": 26}
+        )
+        values = []
+        clock = [1000.0]
+        with unittest.mock.patch.object(runtime.time, "monotonic", lambda: clock[0]):
+            for minute in range(int(hours * 60) + 1):
+                power = 107 if minute % 100 < 45 else 0
+                coordinator.data = {"op": power, "rb": battery}
+                entity._update_average()
+                values.append(entity.native_value)
+                clock[0] += 60
+        return values
+
+    def test_runtime_waits_for_enough_data(self) -> None:
+        self.assertIsNone(self._estimated_runtime(2.9)[-1])
+        self.assertIsNotNone(self._estimated_runtime(3.1)[-1])
+
+    def test_runtime_stays_steady_while_the_load_cycles(self) -> None:
+        # 970 Wh / (48 W average + 13 W standby) = 15.9 h
+        last_day = self._estimated_runtime(48)[-24 * 60 :]
+        self.assertGreater(min(last_day), 14.9)
+        self.assertLess(max(last_day), 16.9)
+
+    def test_runtime_scales_with_charge(self) -> None:
+        full, half = self._estimated_runtime(24)[-1], self._estimated_runtime(24, battery=50)[-1]
+        self.assertAlmostEqual(half, full / 2, delta=0.1)
+
     async def test_number_does_not_wrap_cancellation(self) -> None:
         """Number writes should propagate cancellation errors unchanged."""
         coordinator = TrackingCoordinator({"pm": 20})
