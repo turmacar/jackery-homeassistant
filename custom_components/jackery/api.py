@@ -8,6 +8,7 @@ import hashlib
 import inspect
 import json
 import logging
+import re
 import threading
 import time
 import uuid
@@ -50,6 +51,14 @@ def _redact(value):
     if isinstance(value, list):
         return [_redact(v) for v in value]
     return value
+
+
+_LOGIN_URL_SECRETS = re.compile(r"(aesEncryptData|rsaForAesKey)=[^&\s)'\"]+")
+
+
+def _redact_login_error(err: Exception) -> str:
+    """Return the error text without the encrypted credentials in the login URL."""
+    return _LOGIN_URL_SECRETS.sub(r"\1=**REDACTED**", str(err))
 
 
 class JackeryMqttSession:
@@ -224,6 +233,10 @@ class JackeryAuthenticationError(Exception):
     """Exception to indicate an authentication error."""
 
 
+class JackeryConnectionError(Exception):
+    """Exception to indicate that the Jackery cloud could not be reached."""
+
+
 class JackeryAPI:
     """A client to interact with the Jackery Cloud API."""
 
@@ -352,8 +365,11 @@ class JackeryAPI:
                 _LOGGER.error(error_msg)
                 raise JackeryAuthenticationError(data.get("msg", "Login failed"))
         except requests.RequestException as e:
-            _LOGGER.error("Login request failed: %s", e)
-            raise JackeryAuthenticationError(f"Request failed: {e}") from e
+            # The login URL carries the encrypted credentials, so keep it out of
+            # the log and out of the exception chain.
+            message = _redact_login_error(e)
+            _LOGGER.error("Login request failed: %s", message)
+            raise JackeryConnectionError(f"Request failed: {message}") from None
 
     def _get_request(self, url_path: str, params: Optional[dict] = None) -> dict:
         """Make a GET request to the API, handling token expiry."""
