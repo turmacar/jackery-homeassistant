@@ -253,6 +253,15 @@ _CHARGING_PLAN_TIME_RANGE = re.compile(
 )
 _MODEL_NAME_SANITIZER = re.compile(r"[^a-z0-9]+")
 
+# FridgeGuard (JE-1000E-SIL / HTE1511000A). It is a portable-type device, but it
+# reports a few keys the Smart Transfer Switch also uses. The matching controls send
+# Transfer Switch commands, so they must not be offered for this model.
+FRIDGEGUARD_MODEL_CODE = 26
+FRIDGEGUARD_POWER_SOURCE_LABELS: dict[int, str] = {1: "Grid Power", 2: "Battery Power"}
+_MODEL_UNSUPPORTED_CONTROLS: dict[int, frozenset[str]] = {
+    FRIDGEGUARD_MODEL_CODE: frozenset({"pss", "ups", "en"}),
+}
+
 # Properties that only appear on Transfer Switch devices (both raw and flattened forms).
 _TRANSFER_SWITCH_MARKER_KEYS = frozenset({"ac1", "fz", "cds", "cir", "ac1_rb", "fz_gs"})
 
@@ -393,6 +402,31 @@ def supported_keys(
 ) -> tuple[str, ...]:
     """Filter candidate keys down to those supported by the device."""
     return tuple(key for key in candidates if is_supported_property(properties, key))
+
+
+def supported_controls(
+    properties: Mapping[str, object] | None,
+    candidates: tuple[str, ...],
+    device_info: Mapping[str, object] | None = None,
+) -> tuple[str, ...]:
+    """Return supported writable keys, minus any that don't apply to the model."""
+    model_code = device_info.get("modelCode") if device_info else None
+    excluded = _MODEL_UNSUPPORTED_CONTROLS.get(model_code, frozenset())
+    return tuple(
+        key for key in supported_keys(properties, candidates) if key not in excluded
+    )
+
+
+def power_source_label(
+    device_info: Mapping[str, object] | None, value: object
+) -> str | None:
+    """Return the model-specific ``pss`` label, or None to use the default mapping."""
+    if not device_info or device_info.get("modelCode") != FRIDGEGUARD_MODEL_CODE:
+        return None
+    try:
+        return FRIDGEGUARD_POWER_SOURCE_LABELS.get(int(value))
+    except (TypeError, ValueError):
+        return None
 
 
 def control_spec(key: str) -> JackeryControlSpec:

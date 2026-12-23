@@ -16,7 +16,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .const import DOMAIN, SENSOR_DESCRIPTIONS, JackerySensorEntityDescription, ENTITY_HELP_TEXT
-from .protocol import CloudOnlineAvailabilityMixin, is_supported_property
+from .protocol import CloudOnlineAvailabilityMixin, is_supported_property, power_source_label
 from .plan import JackeryPlanSensor, JackeryActivePlanSensor, has_plans
 from .circuit import JackeryCircuitPowerSensor, has_circuits, _get_circuits, get_logical_circuits
 
@@ -125,6 +125,7 @@ class JackerySensor(CloudOnlineAvailabilityMixin, CoordinatorEntity, SensorEntit
         super().__init__(coordinator)
         self.entity_description = description
         self._device_id = device_info["devId"]
+        self._source_device_info = device_info
 
         # Set a unique ID for this entity
         self._attr_unique_id = f"{self._device_id}_{description.key}"
@@ -144,6 +145,10 @@ class JackerySensor(CloudOnlineAvailabilityMixin, CoordinatorEntity, SensorEntit
         value = self.coordinator.data.get(self.entity_description.key)
         if value is None:
             return None
+        if self.entity_description.key == "pss":
+            label = power_source_label(self._source_device_info, value)
+            if label is not None:
+                return label
         if self.entity_description.value:
             return self.entity_description.value(value)
         return value

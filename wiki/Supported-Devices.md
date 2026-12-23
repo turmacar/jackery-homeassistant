@@ -11,6 +11,7 @@ If you have a device not listed here, or one marked as Community Testing, please
 | Explorer 300 Plus | HTE095300A | 4 | Supported |
 | Explorer 1000 Plus | HTE287500A | 6 | Testing |
 | Explorer 5000 Plus | HTE1195000A | 13 | Supported |
+| FridgeGuard (JE-1000E-SIL) | HTE1511000A | 26 | Testing |
 | Smart Transfer Switch (JA-TS02A) | HTO785A | 2001 | Supported |
 
 ## Status Definitions

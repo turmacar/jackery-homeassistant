@@ -27,7 +27,7 @@ from .protocol import (
     control_spec,
     has_charging_plan_data_support,
     parse_charging_plan,
-    supported_keys,
+    supported_controls,
 )
 
 # Transfer Switch commands for select-like properties (key -> (action_id, cmd))
@@ -77,7 +77,7 @@ async def async_setup_entry(
         if coordinator is None or not device_sn:
             continue
 
-        for key in supported_keys(coordinator.data, SELECT_KEYS):
+        for key in supported_controls(coordinator.data, SELECT_KEYS, device):
             entities.append(
                 JackerySelectEntity(
                     api=api,

@@ -1175,6 +1175,34 @@ class CoordinatorUpdateTests(unittest.IsolatedAsyncioTestCase):
             ["device-1", "device-2"],
         )
 
+    async def test_fridgeguard_does_not_get_transfer_switch_controls(self) -> None:
+        """FridgeGuard reports pss/ups/en but must not get the controls behind them."""
+        properties = {"oac": 1, "pss": 1, "ups": 1, "en": 4, "cs": 0}
+
+        async def created_keys(module, model_code):
+            added: list[object] = []
+            hass = types.SimpleNamespace(
+                data={
+                    "jackery": {
+                        "entry-1": {
+                            "api": types.SimpleNamespace(),
+                            "coordinators": {
+                                "device-1": TrackingCoordinator(dict(properties))
+                            },
+                            "devices": [{**self.device_info, "modelCode": model_code}],
+                        }
+                    }
+                }
+            )
+            entry = types.SimpleNamespace(entry_id="entry-1")
+            await module.async_setup_entry(hass, entry, added.extend)
+            return {entity.entity_description.key for entity in added}
+
+        self.assertEqual(await created_keys(switch, 26), {"oac"})
+        self.assertEqual(await created_keys(select, 26), {"cs"})
+        self.assertEqual(await created_keys(switch, 2001), {"oac", "pss", "ups"})
+        self.assertEqual(await created_keys(select, 2001), {"cs", "en"})
+
     # ---- Transfer Switch command routing tests ----
 
     async def test_switch_pss_routes_via_transfer_switch_command(self) -> None:

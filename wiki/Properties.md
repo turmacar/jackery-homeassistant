@@ -168,7 +168,7 @@ Properties marked **MQTT only** are not included in the HTTP snapshot and requir
 | `pc` | int | Parallel connection (0=none, 1=charge, 2=discharge) | HTTP | Parallel Connection sensor |
 | `pm` | int | Energy saving mode | HTTP | Energy Saving number |
 | `pmb` | int | Outlets active (0/1) | HTTP | Outlets Active binary sensor |
-| `pss` | int | Power system state | HTTP | Not mapped (TS-side sensor) |
+| `pss` | int | Power system state. FridgeGuard: 1=grid, 2=battery | HTTP | Power System State sensor |
 | `rb` | int | Remaining battery (%) | HTTP | Remaining Battery sensor |
 | `sfc` | int | Super fast charge (0/1) | HTTP | Super Fast Charge switch |
 | `sltb` | int | Screen timeout | HTTP | Screen Timeout number |

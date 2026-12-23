@@ -27,6 +27,7 @@ from .protocol import (
     control_spec,
     has_charging_plan_switch_support,
     is_transfer_switch_device,
+    supported_controls,
     supported_keys,
     timezone_command,
 )
@@ -118,7 +119,7 @@ async def async_setup_entry(
                 )
             )
 
-        for key in supported_keys(coordinator.data, SWITCH_KEYS):
+        for key in supported_controls(coordinator.data, SWITCH_KEYS, device):
             entities.append(
                 JackerySwitchEntity(
                     api=api,
