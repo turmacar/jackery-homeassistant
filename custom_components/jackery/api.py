@@ -564,6 +564,9 @@ class JackeryAPI:
         else:
             raise KeyError(f"Cannot resolve property slug without socketry: {property_slug!r}")
 
+        # Selects pass the option name; the device expects its index.
+        if spec is not None and value in spec.options:
+            value = spec.options.index(value)
         body = {prop_key: int(value)}
         await self.async_send_device_command(device_id, device_sn, action_id, body)
 

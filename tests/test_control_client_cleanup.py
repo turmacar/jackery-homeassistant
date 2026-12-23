@@ -706,6 +706,44 @@ class MqttSessionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(session._reconnect_delay, expected)
 
 
+class SelectOptionTests(unittest.IsolatedAsyncioTestCase):
+    """Select entities pass option names; the device expects option indexes."""
+
+    async def test_option_names_are_sent_as_indexes(self) -> None:
+        jackery_api = api.JackeryAPI("user@example.com", "password")
+        jackery_api._mqtt_session = object()
+        specs = {
+            slug: types.SimpleNamespace(
+                action_id=action_id, prop_key=prop_key, options=options
+            )
+            for slug, action_id, prop_key, options in (
+                ("charge-speed", 10, "cs", ("fast", "mute")),
+                ("battery-protection", 11, "lps", ("full", "eco")),
+                ("ac", 4, "oac", ()),
+                ("screen-timeout", 8, "slt", ()),
+            )
+        }
+        protocol_mod = sys.modules[f"{TEST_PACKAGE}.protocol"]
+        original_specs = protocol_mod.CONTROL_SPECS_BY_SLUG
+        protocol_mod.CONTROL_SPECS_BY_SLUG = specs
+        self.addCleanup(
+            setattr, protocol_mod, "CONTROL_SPECS_BY_SLUG", original_specs
+        )
+        for slug, value, action_id, body in (
+            ("charge-speed", "mute", 10, {"cs": 1}),
+            ("charge-speed", "fast", 10, {"cs": 0}),
+            ("battery-protection", "eco", 11, {"lps": 1}),
+            ("ac", 1, 4, {"oac": 1}),
+            ("screen-timeout", 2, 8, {"slt": 2}),
+        ):
+            with self.subTest(slug=slug, value=value):
+                jackery_api.async_send_device_command = AsyncMock()
+                await jackery_api.async_set_device_property("dev", "sn", slug, value)
+                jackery_api.async_send_device_command.assert_awaited_once_with(
+                    "dev", "sn", action_id, body
+                )
+
+
 class HttpSessionTests(unittest.TestCase):
     """Validate token-expiry recovery in JackeryAPI._get_request."""
 
