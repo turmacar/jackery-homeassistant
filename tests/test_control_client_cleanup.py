@@ -548,6 +548,54 @@ class ControlClientCleanupTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(captured_matcher[0](full_response))
 
 
+class CommandDeliveryTests(unittest.IsolatedAsyncioTestCase):
+    """A command that never left Home Assistant must not look successful."""
+
+    def _api(self, error: Exception):
+        jackery_api = api.JackeryAPI("user@example.com", "password")
+        jackery_api._mqtt_session = types.SimpleNamespace(
+            publish_and_wait=AsyncMock(side_effect=error)
+        )
+        return jackery_api
+
+    async def test_unsent_command_raises(self) -> None:
+        for error in (ConnectionError("not connected"), RuntimeError("disconnected")):
+            with self.subTest(error=error), self.assertRaises(type(error)):
+                await self._api(error).async_send_device_command("d", "s", 4, {"oac": 0})
+
+    async def test_unanswered_command_returns_none(self) -> None:
+        result = await self._api(TimeoutError()).async_send_device_command(
+            "d", "s", 4, {"oac": 0}
+        )
+        self.assertIsNone(result)
+
+    async def test_never_connected_is_a_connection_error(self) -> None:
+        session = api.JackeryMqttSession(types.SimpleNamespace())
+        with self.assertRaises(ConnectionError):
+            await session.publish_and_wait({}, lambda data: True, timeout=0.01)
+
+    async def test_time_spent_queued_does_not_use_up_the_reply_window(self) -> None:
+        session = api.JackeryMqttSession(types.SimpleNamespace())
+        session._user_id = "1"
+        session._connected.set()
+
+        async def publish(topic, payload, qos):
+            if json.loads(payload)["n"] == 2:
+                session._dispatch(types.SimpleNamespace(payload=payload))
+
+        session._client = types.SimpleNamespace(publish=publish)
+        slow = asyncio.create_task(
+            session.publish_and_wait({"n": 1}, lambda data: False, timeout=0.2)
+        )
+        await asyncio.sleep(0)
+        result = await session.publish_and_wait(
+            {"n": 2}, lambda data: data["n"] == 2, timeout=0.1
+        )
+        self.assertEqual(result, {"n": 2})
+        with self.assertRaises(TimeoutError):
+            await slow
+
+
 class MqttSessionTests(unittest.IsolatedAsyncioTestCase):
     """Validate JackeryMqttSession dispatch, reconnect, and lifecycle."""
 

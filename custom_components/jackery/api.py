@@ -180,8 +180,10 @@ class JackeryMqttSession:
     ) -> dict:
         """Publish a command and await a matching response.
 
-        Waits up to *timeout* seconds total: first for the session to connect
-        (handles startup latency), then for a matching response after publish.
+        Waits up to *timeout* seconds for the session to connect (handles startup
+        latency), then up to *timeout* seconds for a matching response. Raises
+        ``ConnectionError`` if it never connected, ``TimeoutError`` if the command
+        was sent but not answered.
         """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
@@ -189,12 +191,12 @@ class JackeryMqttSession:
         if not self._connected.is_set():
             remaining = deadline - loop.time()
             if remaining <= 0:
-                raise TimeoutError("MQTT session not connected")
+                raise ConnectionError("MQTT session not connected")
             try:
                 async with asyncio.timeout(remaining):
                     await self._connected.wait()
             except TimeoutError:
-                raise TimeoutError(
+                raise ConnectionError(
                     f"MQTT session did not connect within {timeout:.0f}s"
                 ) from None
 
@@ -202,7 +204,9 @@ class JackeryMqttSession:
             if self._client is None or self._user_id is None:
                 raise RuntimeError("MQTT session disconnected")
 
-            loop = asyncio.get_running_loop()
+            # Time spent queued behind another operation doesn't count against
+            # this one's reply window.
+            deadline = loop.time() + timeout
             self._pending_future = loop.create_future()
             self._pending_matcher = matcher
             try:
@@ -594,7 +598,8 @@ class JackeryAPI:
     ) -> dict | None:
         """Send a raw MQTT command via the persistent Transfer Switch session.
 
-        Returns the matched response, or None if there was none. Set ``ack_cmd``
+        Returns the matched response, or None if the command was sent but not
+        answered. Raises if the command could not be sent. Set ``ack_cmd``
         when the actionId is shared with periodic pushes (Transfer Switch actionId 1).
         """
         if aiomqtt is None:
@@ -636,7 +641,8 @@ class JackeryAPI:
         except TimeoutError:
             _LOGGER.warning("No MQTT response within 5s for actionId=%d", action_id)
         except Exception:
-            _LOGGER.exception("MQTT command failed for actionId=%d device=%s", action_id, device_sn)
+            _LOGGER.error("MQTT command failed for actionId=%d device=%s", action_id, device_sn)
+            raise
         return None
 
     async def async_set_device_dp(

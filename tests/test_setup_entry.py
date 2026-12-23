@@ -438,6 +438,25 @@ class AsyncSetupEntryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(refreshed["ip"], 15)
         self.assertEqual(refreshed["oac"], 1)
 
+    async def test_http_failure_keeps_values_pushed_since_last_poll(self) -> None:
+        """Falling back must not undo newer values received over MQTT."""
+        hass = self._make_hass()
+        entry = self._make_entry()
+        api.JackeryAPI.device_list_result = {
+            "data": [{"devId": "device-1", "devName": "Explorer 240"}]
+        }
+        api.JackeryAPI.device_detail_results = {
+            "device-1": {"data": {"properties": {"rb": 42, "op": 0}}}
+        }
+        await integration.async_setup_entry(hass, entry)
+        coordinator = hass.data["jackery"][entry.entry_id]["coordinators"]["device-1"]
+        coordinator.data = {**coordinator.data, "op": 153}
+
+        api.JackeryAPI.device_detail_error = ConnectionError("outage")
+        refreshed = await coordinator.update_method()
+
+        self.assertEqual((refreshed["op"], refreshed["rb"]), (153, 42))
+
     async def test_coordinator_raises_after_persistent_http_failures(self) -> None:
         """Once the failure streak exceeds the tolerance, refresh should fail."""
         hass = self._make_hass()

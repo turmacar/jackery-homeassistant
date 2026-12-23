@@ -606,6 +606,15 @@ class CoordinatorUpdateTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(coordinator.updated_data_calls, [{"uo": -28800}])
 
+    async def test_follow_timezone_config_listener_runs_in_event_loop(self) -> None:
+        """Home Assistant runs plain functions in a worker thread instead."""
+        entity, _, _, tasks = self._make_follow_switch(-25200)
+        self.assertTrue(asyncio.iscoroutinefunction(entity._async_core_config_updated))
+        with self._patch_ha_offset(-8):
+            await entity._async_core_config_updated(None)
+            self.assertEqual(len(tasks), 1)
+            await tasks[0]
+
     async def test_follow_timezone_idle_when_off_or_matching(self) -> None:
         with self._patch_ha_offset(-8):
             entity, _, _, tasks = self._make_follow_switch(-25200, following=False)
