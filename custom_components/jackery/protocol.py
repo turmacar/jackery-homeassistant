@@ -259,7 +259,23 @@ _MODEL_NAME_SANITIZER = re.compile(r"[^a-z0-9]+")
 FRIDGEGUARD_MODEL_CODE = 26
 FRIDGEGUARD_POWER_SOURCE_LABELS: dict[int, str] = {1: "Grid Power", 2: "Battery Power"}
 _MODEL_UNSUPPORTED_CONTROLS: dict[int, frozenset[str]] = {
-    FRIDGEGUARD_MODEL_CODE: frozenset({"pss", "ups", "en"}),
+    # ast and sltb are offered as menus instead of numbers (see PRESET_CONTROLS).
+    FRIDGEGUARD_MODEL_CODE: frozenset({"pss", "ups", "en", "ast", "sltb"}),
+}
+
+# Settings that only accept certain values, with the same choices as the Jackery app.
+PRESET_CONTROLS: dict[int, dict[str, dict[str, int]]] = {
+    FRIDGEGUARD_MODEL_CODE: {
+        "sltb": {"Off": 1, "2 minutes": 2, "2 hours": 3},
+        "ast": {
+            "1 hour": 60,
+            "2 hours": 120,
+            "8 hours": 480,
+            "12 hours": 720,
+            "24 hours": 1440,
+            "Never": 0,
+        },
+    },
 }
 
 # Properties that only appear on Transfer Switch devices (both raw and flattened forms).
@@ -415,6 +431,19 @@ def supported_controls(
     return tuple(
         key for key in supported_keys(properties, candidates) if key not in excluded
     )
+
+
+def preset_controls(
+    properties: Mapping[str, object] | None,
+    device_info: Mapping[str, object] | None,
+) -> dict[str, dict[str, int]]:
+    """Return the model's preset menus for the settings it reports."""
+    model_code = device_info.get("modelCode") if device_info else None
+    return {
+        key: options
+        for key, options in PRESET_CONTROLS.get(model_code, {}).items()
+        if is_supported_property(properties, key)
+    }
 
 
 def power_source_label(

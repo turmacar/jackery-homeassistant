@@ -26,6 +26,7 @@ from .protocol import (
     CloudOnlineAvailabilityMixin,
     control_spec,
     is_transfer_switch_device,
+    supported_controls,
     supported_keys,
     timezone_command,
 )
@@ -94,7 +95,7 @@ async def async_setup_entry(
         if coordinator is None or not device_sn:
             continue
 
-        for key in supported_keys(coordinator.data, NUMBER_KEYS):
+        for key in supported_controls(coordinator.data, NUMBER_KEYS, device):
             entities.append(
                 JackeryNumberEntity(
                     api=api,

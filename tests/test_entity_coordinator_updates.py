@@ -1175,6 +1175,45 @@ class CoordinatorUpdateTests(unittest.IsolatedAsyncioTestCase):
             ["device-1", "device-2"],
         )
 
+    async def test_fridgeguard_gets_preset_menus_instead_of_numbers(self) -> None:
+        """Screen Timeout and Auto Shutdown use the same choices as the app."""
+        properties = {"sltb": 3, "ast": 0}
+
+        async def created(module, model_code):
+            added: list[object] = []
+            coordinator = TrackingCoordinator(dict(properties))
+            api = types.SimpleNamespace(async_set_device_property=AsyncMock())
+            hass = types.SimpleNamespace(
+                data={
+                    "jackery": {
+                        "entry-1": {
+                            "api": api,
+                            "coordinators": {"device-1": coordinator},
+                            "devices": [{**self.device_info, "modelCode": model_code}],
+                        }
+                    }
+                }
+            )
+            entry = types.SimpleNamespace(entry_id="entry-1")
+            await module.async_setup_entry(hass, entry, added.extend)
+            return added, api
+
+        self.assertEqual((await created(number, 26))[0], [])
+        self.assertEqual(len((await created(number, 13))[0]), 2)
+        self.assertEqual((await created(select, 13))[0], [])
+
+        (screen, shutdown), api = await created(select, 26)
+        self.assertEqual(screen.current_option, "2 hours")
+        self.assertEqual(shutdown.current_option, "Never")
+        await screen.async_select_option("Off")
+        await shutdown.async_select_option("12 hours")
+        self.assertEqual(
+            [call.args[2:] for call in api.async_set_device_property.await_args_list],
+            [("screen-timeout", 1), ("auto-shutdown", 720)],
+        )
+        self.assertEqual(screen.current_option, "Off")
+        self.assertEqual(shutdown.current_option, "12 hours")
+
     async def test_fridgeguard_does_not_get_transfer_switch_controls(self) -> None:
         """FridgeGuard reports pss/ups/en but must not get the controls behind them."""
         properties = {"oac": 1, "pss": 1, "ups": 1, "en": 4, "cs": 0}
