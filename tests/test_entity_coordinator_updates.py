@@ -1385,5 +1385,38 @@ class HomeAssistantStubInstallerTests(unittest.TestCase):
             restore_stubbed_modules(local_stubbed_modules)
 
 
+class ActivePlanTests(unittest.TestCase):
+    """Active Plan handles schedules that run past midnight."""
+
+    def _active(self, day, hour, start, end) -> bool:
+        plan_mod = sys.modules[f"{TEST_PACKAGE}.plan"]
+        original = plan_mod.datetime
+        # 2026-12-21 is a Monday.
+        plan_mod.datetime = types.SimpleNamespace(
+            now=lambda: datetime(2026, 12, day, hour)
+        )
+        try:
+            plan = {"pid": "1", "sw": 1, "lps": "1000000", "st": start, "et": end}
+            return plan_mod._active_plan([plan]) is not None
+        finally:
+            plan_mod.datetime = original
+
+    def test_monday_overnight_plan(self) -> None:
+        for day, hour, expected in (
+            (21, 23, True),
+            (22, 5, True),
+            (21, 5, False),
+            (21, 12, False),
+            (22, 23, False),
+        ):
+            with self.subTest(day=day, hour=hour):
+                self.assertIs(self._active(day, hour, "22:00", "06:00"), expected)
+
+    def test_monday_daytime_plan(self) -> None:
+        for day, hour, expected in ((21, 15, True), (21, 20, False), (22, 15, False)):
+            with self.subTest(day=day, hour=hour):
+                self.assertIs(self._active(day, hour, "14:00", "19:00"), expected)
+
+
 if __name__ == "__main__":
     unittest.main()

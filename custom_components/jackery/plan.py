@@ -72,20 +72,28 @@ def _find_plan(coordinator: DataUpdateCoordinator, pid: str) -> dict | None:
 def _active_plan(plans: list[dict]) -> dict | None:
     """Return the plan currently executing based on day and time, or None."""
     now = datetime.now()
-    day_index = now.weekday()
+    today = now.weekday()
+    yesterday = (today - 1) % 7
     current_time = now.time()
     for plan in plans:
         if plan.get("sw") != 1:
             continue
         mask = plan.get("lps", "0000000")
-        if len(mask) != 7 or mask[day_index] != "1":
+        if len(mask) != 7:
             continue
         try:
             st = dt_time.fromisoformat(plan["st"])
             et = dt_time.fromisoformat(plan["et"])
         except (KeyError, ValueError):
             continue
-        if st <= current_time <= et:
+        if st <= et:
+            active = mask[today] == "1" and st <= current_time <= et
+        else:
+            # Runs past midnight; the early hours belong to the previous day's run.
+            active = (mask[today] == "1" and current_time >= st) or (
+                mask[yesterday] == "1" and current_time <= et
+            )
+        if active:
             return plan
     return None
 
