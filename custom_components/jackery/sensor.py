@@ -19,6 +19,7 @@ from .const import DOMAIN, SENSOR_DESCRIPTIONS, JackerySensorEntityDescription, 
 from .protocol import CloudOnlineAvailabilityMixin, is_supported_property
 from .plan import JackeryPlanSensor, JackeryActivePlanSensor, has_plans
 from .circuit import JackeryCircuitPowerSensor, has_circuits, _get_circuits, get_logical_circuits
+from .energy import JackeryEnergySensor, supported_energy_keys
 
 
 async def async_setup_entry(
@@ -43,6 +44,9 @@ async def async_setup_entry(
                 if is_supported_property(coordinator.data, description.key):
                     registered_keys.add(description.key)
                     entities.append(JackerySensor(coordinator, description, device))
+
+            for key in supported_energy_keys(coordinator.data, device):
+                entities.append(JackeryEnergySensor(coordinator, key, device))
 
             # Add plan overview sensor if coordinator has plan data
             if has_plans(coordinator):

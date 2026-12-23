@@ -93,6 +93,15 @@ def install_homeassistant_stubs(stubbed_modules: dict[str, object]) -> None:
     class SensorEntity:
         """Stub sensor entity."""
 
+    class RestoreSensor(SensorEntity):
+        """Stub restoring sensor entity."""
+
+    class UnitOfEnergy:
+        """Stub unit enum."""
+
+        WATT_HOUR = "Wh"
+        KILO_WATT_HOUR = "kWh"
+
     class BinarySensorEntity:
         """Stub binary sensor entity."""
 
@@ -156,6 +165,7 @@ def install_homeassistant_stubs(stubbed_modules: dict[str, object]) -> None:
 
         BATTERY = "battery"
         DURATION = "duration"
+        ENERGY = "energy"
         FREQUENCY = "frequency"
         POWER = "power"
         TEMPERATURE = "temperature"
@@ -174,6 +184,7 @@ def install_homeassistant_stubs(stubbed_modules: dict[str, object]) -> None:
 
         MEASUREMENT = "measurement"
         TOTAL = "total"
+        TOTAL_INCREASING = "total_increasing"
 
     class EntityCategory:
         """Stub entity category enum."""
@@ -231,6 +242,8 @@ def install_homeassistant_stubs(stubbed_modules: dict[str, object]) -> None:
     select_mod.SelectEntity = SelectEntity
     number_mod.NumberEntity = NumberEntity
     sensor_mod.SensorEntity = SensorEntity
+    sensor_mod.RestoreSensor = RestoreSensor
+    const_mod.UnitOfEnergy = UnitOfEnergy
     sensor_mod.SensorEntityDescription = SensorEntityDescription
     sensor_mod.SensorDeviceClass = SensorDeviceClass
     sensor_mod.SensorStateClass = SensorStateClass
@@ -379,6 +392,40 @@ class TrackingCoordinator:
                 self.listeners.remove(listener)
 
         return _remove_listener
+
+
+class EnergySensorTests(unittest.TestCase):
+    """Energy totals are added up from power readings."""
+
+    def _run(self, steps) -> int:
+        """Apply (elapsed seconds, new data) steps and return the total in Wh."""
+        energy = sys.modules[f"{TEST_PACKAGE}.energy"]
+        coordinator = TrackingCoordinator({"op": 600})
+        coordinator.last_update_success = True
+        entity = energy.JackeryEnergySensor(
+            coordinator, "op", {"devId": "device-1"}
+        )
+        clock = [1000.0]
+        with unittest.mock.patch.object(energy.time, "monotonic", lambda: clock[0]):
+            entity._add_energy()
+            for elapsed, data in steps:
+                clock[0] += elapsed
+                coordinator.data = data
+                entity._add_energy()
+        return entity.native_value
+
+    def test_adds_up_power_over_time(self) -> None:
+        self.assertEqual(self._run([(60, {"op": 600})] * 6), 60)
+
+    def test_new_reading_applies_from_when_it_arrives(self) -> None:
+        self.assertEqual(self._run([(60, {"op": 0}), (240, {"op": 0})]), 10)
+
+    def test_gaps_are_not_guessed(self) -> None:
+        self.assertEqual(self._run([(7200, {"op": 600})]), 0)
+
+    def test_offline_time_is_not_counted(self) -> None:
+        offline = {"op": 600, "cloud_online": False}
+        self.assertEqual(self._run([(60, offline), (60, offline), (60, offline)]), 10)
 
 
 class CoordinatorUpdateTests(unittest.IsolatedAsyncioTestCase):
