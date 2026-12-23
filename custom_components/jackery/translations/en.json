@@ -8,6 +8,13 @@
             "username": "Username (Email)",
             "password": "Password"
           }
+        },
+        "reauth_confirm": {
+          "title": "Sign in to Jackery again",
+          "description": "Jackery rejected the saved password for {username}. Enter the current password.",
+          "data": {
+            "password": "Password"
+          }
         }
       },
       "error": {
@@ -16,7 +23,8 @@
         "unknown": "An unknown error occurred. Please check the logs."
       },
       "abort": {
-        "already_configured": "This Jackery account is already configured."
+        "already_configured": "This Jackery account is already configured.",
+        "reauth_successful": "The Jackery password was updated."
       }
     },
     "issues": {

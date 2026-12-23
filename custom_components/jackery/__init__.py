@@ -110,6 +110,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception as err:
         raise ConfigEntryNotReady(f"Failed to fetch Jackery devices: {err}") from err
 
+    # Home Assistant also runs this when setup fails, so a retried setup doesn't
+    # leave an extra MQTT session running.
+    if hasattr(entry, "async_on_unload"):
+        entry.async_on_unload(api.async_close)
     await api.start_mqtt_session()
 
     if not devices:

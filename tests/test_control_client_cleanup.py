@@ -903,5 +903,34 @@ class DeviceResolutionTests(unittest.TestCase):
             )
 
 
+class LoginConnectionErrorTests(unittest.TestCase):
+    """Network failures during login are not authentication failures."""
+
+    def test_network_failure_is_a_connection_error_without_credentials(self) -> None:
+        jackery_api = api.JackeryAPI("user@example.com", "password")
+        jackery_api._encrypt_with_aes = lambda *args: "BLOB"
+        jackery_api._encrypt_with_rsa = lambda *args: "KEY"
+        error = api.requests.RequestException(
+            "Max retries exceeded with url: "
+            "/v1/auth/login?aesEncryptData=BLOB&rsaForAesKey=KEY (dns)"
+        )
+
+        def _raise(*args, **kwargs):
+            raise error
+
+        original_post = getattr(api.requests, "post", None)
+        api.requests.post = _raise
+        self.addCleanup(setattr, api.requests, "post", original_post)
+
+        with self.assertLogs(api._LOGGER, "ERROR") as logs:
+            with self.assertRaises(api.JackeryConnectionError) as raised:
+                jackery_api.login()
+
+        self.assertNotIsInstance(raised.exception, api.JackeryAuthenticationError)
+        for text in (str(raised.exception), *logs.output):
+            self.assertNotIn("BLOB", text)
+            self.assertNotIn("=KEY", text)
+
+
 if __name__ == "__main__":
     unittest.main()
