@@ -582,6 +582,20 @@ def _register_plan_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "delete_plan", _handle_delete_plan)
 
 
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, config_entry: ConfigEntry, device_entry
+) -> bool:
+    """Allow deleting a device that the account no longer lists."""
+    entry_data = hass.data.get(DOMAIN, {}).get(config_entry.entry_id)
+    if entry_data is None:
+        return False
+    listed = {str(device["devId"]) for device in entry_data["devices"]}
+    return not any(
+        identifier[0] == DOMAIN and str(identifier[1]) in listed
+        for identifier in device_entry.identifiers
+    )
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     domain_data = hass.data.get(DOMAIN)

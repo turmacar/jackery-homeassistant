@@ -815,5 +815,21 @@ class PlanServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(pid, "99")
 
 
+class RemoveDeviceTests(unittest.IsolatedAsyncioTestCase):
+    """Only devices the account no longer lists can be deleted."""
+
+    async def test_only_unlisted_devices_can_be_removed(self) -> None:
+        hass = types.SimpleNamespace(
+            data={"jackery": {"entry-1": {"devices": [{"devId": 1001}]}}}
+        )
+        entry = types.SimpleNamespace(entry_id="entry-1")
+        for dev_id, removable in (("1001", False), ("gone", True)):
+            device = types.SimpleNamespace(identifiers={("jackery", dev_id)})
+            self.assertIs(
+                await integration.async_remove_config_entry_device(hass, entry, device),
+                removable,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
