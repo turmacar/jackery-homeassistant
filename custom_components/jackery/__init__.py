@@ -127,6 +127,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     coordinators = {}
+    unreachable: list[tuple[DataUpdateCoordinator, ConfigEntryNotReady]] = []
     for device in devices:
         device_id = device["devId"]
         device_name = device.get("devName", f"Jackery Device {device_id}")
@@ -334,7 +335,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             update_method=_async_update_data,
             update_interval=timedelta(seconds=POLLING_INTERVAL_SEC),
         )
-        await coordinator.async_config_entry_first_refresh()
+        try:
+            await coordinator.async_config_entry_first_refresh()
+        except ConfigEntryNotReady as err:
+            # Set up the other devices, and come back for this one later.
+            _LOGGER.warning("%s can't be reached, continuing without it", device_name)
+            unreachable.append((coordinator, err))
+            continue
         coordinators[device_id] = coordinator
 
         if coordinator.data:
@@ -379,6 +386,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 _make_device_push_handler(coordinator),
             )
 
+    if unreachable and not coordinators:
+        raise unreachable[0][1]
+    for coordinator, _err in unreachable:
+        _reload_when_reachable(hass, entry, coordinator)
+
     hass.data[DOMAIN][entry.entry_id] = {
         "api": api,
         "coordinators": coordinators,
@@ -392,6 +404,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _register_plan_services(hass)
 
     return True
+
+
+def _reload_when_reachable(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: DataUpdateCoordinator
+) -> None:
+    """Keep polling a device that failed setup, and reload once it answers."""
+
+    def _handle_update() -> None:
+        if coordinator.last_update_success:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(coordinator.async_add_listener(_handle_update))
 
 
 def _make_device_push_handler(coordinator) -> callable:
