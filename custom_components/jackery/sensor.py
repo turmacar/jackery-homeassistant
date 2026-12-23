@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
 )
 
+from .runtime import BATTERY_SPECS, JackeryEstimatedRuntimeSensor
 from .const import DOMAIN, SENSOR_DESCRIPTIONS, JackerySensorEntityDescription, ENTITY_HELP_TEXT
 from .protocol import CloudOnlineAvailabilityMixin, is_supported_property
 from .plan import JackeryPlanSensor, JackeryActivePlanSensor, has_plans
@@ -70,6 +71,9 @@ async def async_setup_entry(
                             logical=logical,
                         )
                     )
+
+            if device.get("modelCode") in BATTERY_SPECS:
+                entities.append(JackeryEstimatedRuntimeSensor(coordinator, device))
 
     async_add_entities(entities)
 
